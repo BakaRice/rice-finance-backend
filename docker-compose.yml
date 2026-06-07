@@ -1,0 +1,10 @@
+services:
+  backend:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://host.docker.internal:5432/rice_finance
+      DB_USERNAME: rice
+      DB_PASSWORD: rice123456
+      JWT_SECRET: local-dev-secret-must-be-changed-before-production
+    ports:
+      - "8080:8080"
