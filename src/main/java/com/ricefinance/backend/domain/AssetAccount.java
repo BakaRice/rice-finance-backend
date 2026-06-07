@@ -1,12 +1,8 @@
 package com.ricefinance.backend.domain;
 
-import com.ricefinance.backend.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,9 +13,8 @@ import java.util.UUID;
 public class AssetAccount {
     @Id
     private UUID id;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id")
-    private User user;
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
     @Column(name = "client_uid", nullable = false)
     private String clientUid;
     private String name;
@@ -45,10 +40,10 @@ public class AssetAccount {
     protected AssetAccount() {
     }
 
-    public AssetAccount(User user, String clientUid) {
+    public AssetAccount(UUID userId, String clientUid) {
         Instant now = Instant.now();
         this.id = UUID.randomUUID();
-        this.user = user;
+        this.userId = userId;
         this.clientUid = clientUid;
         this.createdAt = now;
         this.updatedAt = now;
@@ -56,7 +51,7 @@ public class AssetAccount {
     }
 
     public UUID getId() { return id; }
-    public User getUser() { return user; }
+    public UUID getUserId() { return userId; }
     public String getClientUid() { return clientUid; }
     public String getName() { return name; }
     public String getType() { return type; }

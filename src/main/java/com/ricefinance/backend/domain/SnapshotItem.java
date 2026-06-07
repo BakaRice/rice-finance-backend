@@ -1,12 +1,8 @@
 package com.ricefinance.backend.domain;
 
-import com.ricefinance.backend.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,12 +13,10 @@ import java.util.UUID;
 public class SnapshotItem {
     @Id
     private UUID id;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id")
-    private User user;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "snapshot_id")
-    private NetWorthSnapshot snapshot;
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
+    @Column(name = "snapshot_client_uid", nullable = false)
+    private String snapshotClientUid;
     @Column(name = "client_uid", nullable = false)
     private String clientUid;
     @Column(name = "source_name")
@@ -41,18 +35,19 @@ public class SnapshotItem {
     protected SnapshotItem() {
     }
 
-    public SnapshotItem(User user, NetWorthSnapshot snapshot, String clientUid) {
+    public SnapshotItem(UUID userId, String snapshotClientUid, String clientUid) {
         Instant now = Instant.now();
         this.id = UUID.randomUUID();
-        this.user = user;
-        this.snapshot = snapshot;
+        this.userId = userId;
+        this.snapshotClientUid = snapshotClientUid;
         this.clientUid = clientUid;
         this.createdAt = now;
         this.updatedAt = now;
     }
 
+    public UUID getUserId() { return userId; }
     public String getClientUid() { return clientUid; }
-    public String getSnapshotClientUid() { return snapshot.getClientUid(); }
+    public String getSnapshotClientUid() { return snapshotClientUid; }
     public String getSourceName() { return sourceName; }
     public BigDecimal getAmount() { return amount; }
     public String getCategory() { return category; }
@@ -61,9 +56,9 @@ public class SnapshotItem {
     public boolean isLiability() { return liability; }
     public Instant getUpdatedAt() { return updatedAt; }
 
-    public void apply(NetWorthSnapshot snapshot, String sourceName, BigDecimal amount, String category,
+    public void apply(String snapshotClientUid, String sourceName, BigDecimal amount, String category,
                       String risk, String liquidity, boolean liability) {
-        this.snapshot = snapshot;
+        this.snapshotClientUid = snapshotClientUid;
         this.sourceName = sourceName;
         this.amount = amount;
         this.category = category;

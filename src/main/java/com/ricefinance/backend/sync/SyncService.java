@@ -26,6 +26,7 @@ import com.ricefinance.backend.user.User;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,11 +55,12 @@ public class SyncService {
 
     @Transactional(readOnly = true)
     public ChangesResponse changes(User user, Instant since) {
+        UUID userId = user.getId();
         Instant serverTime = Instant.now();
-        List<AssetAccount> changedAssets = assetRepository.findChangedSince(user, since);
-        List<LiabilityAccount> changedLiabilities = liabilityRepository.findChangedSince(user, since);
-        List<NetWorthSnapshot> changedSnapshots = snapshotRepository.findChangedSince(user, since);
-        List<Report> changedReports = reportRepository.findChangedSince(user, since);
+        List<AssetAccount> changedAssets = assetRepository.findChangedSince(userId, since);
+        List<LiabilityAccount> changedLiabilities = liabilityRepository.findChangedSince(userId, since);
+        List<NetWorthSnapshot> changedSnapshots = snapshotRepository.findChangedSince(userId, since);
+        List<Report> changedReports = reportRepository.findChangedSince(userId, since);
 
         List<DeletionDto> deletions = new ArrayList<>();
         changedAssets.stream()
@@ -79,7 +81,7 @@ public class SyncService {
                 changedAssets.stream().filter(asset -> asset.getDeletedAt() == null).map(AssetDto::from).toList(),
                 changedLiabilities.stream().filter(liability -> liability.getDeletedAt() == null).map(LiabilityDto::from).toList(),
                 changedSnapshots.stream().filter(snapshot -> snapshot.getDeletedAt() == null).map(SnapshotDto::from).toList(),
-                snapshotItemRepository.findChangedSince(user, since).stream().map(SnapshotItemDto::from).toList(),
+                snapshotItemRepository.findChangedSince(userId, since).stream().map(SnapshotItemDto::from).toList(),
                 changedReports.stream().filter(report -> report.getDeletedAt() == null).map(ReportDto::from).toList(),
                 deletions);
     }
@@ -99,8 +101,9 @@ public class SyncService {
     }
 
     private void upsertAsset(User user, AssetDto dto, List<AcceptedDto> accepted, List<ConflictDto> conflicts) {
-        AssetAccount asset = assetRepository.findByUserAndClientUid(user, dto.clientUid())
-                .orElseGet(() -> new AssetAccount(user, dto.clientUid()));
+        UUID userId = user.getId();
+        AssetAccount asset = assetRepository.findByUserIdAndClientUid(userId, dto.clientUid())
+                .orElseGet(() -> new AssetAccount(userId, dto.clientUid()));
         if (isConflict(dto.version(), dto.clientUpdatedAt(), asset.getVersion(), asset.getClientUpdatedAt())) {
             conflicts.add(new ConflictDto("asset", dto.clientUid(), asset.getVersion(), asset.getUpdatedAt()));
             return;
@@ -112,8 +115,9 @@ public class SyncService {
     }
 
     private void upsertLiability(User user, LiabilityDto dto, List<AcceptedDto> accepted, List<ConflictDto> conflicts) {
-        LiabilityAccount liability = liabilityRepository.findByUserAndClientUid(user, dto.clientUid())
-                .orElseGet(() -> new LiabilityAccount(user, dto.clientUid()));
+        UUID userId = user.getId();
+        LiabilityAccount liability = liabilityRepository.findByUserIdAndClientUid(userId, dto.clientUid())
+                .orElseGet(() -> new LiabilityAccount(userId, dto.clientUid()));
         if (isConflict(dto.version(), dto.clientUpdatedAt(), liability.getVersion(), liability.getClientUpdatedAt())) {
             conflicts.add(new ConflictDto("liability", dto.clientUid(), liability.getVersion(), liability.getUpdatedAt()));
             return;
@@ -125,8 +129,9 @@ public class SyncService {
     }
 
     private void upsertSnapshot(User user, SnapshotDto dto, List<AcceptedDto> accepted, List<ConflictDto> conflicts) {
-        NetWorthSnapshot snapshot = snapshotRepository.findByUserAndClientUid(user, dto.clientUid())
-                .orElseGet(() -> new NetWorthSnapshot(user, dto.clientUid()));
+        UUID userId = user.getId();
+        NetWorthSnapshot snapshot = snapshotRepository.findByUserIdAndClientUid(userId, dto.clientUid())
+                .orElseGet(() -> new NetWorthSnapshot(userId, dto.clientUid()));
         if (isConflict(dto.version(), dto.clientUpdatedAt(), snapshot.getVersion(), snapshot.getClientUpdatedAt())) {
             conflicts.add(new ConflictDto("snapshot", dto.clientUid(), snapshot.getVersion(), snapshot.getUpdatedAt()));
             return;
@@ -138,18 +143,20 @@ public class SyncService {
     }
 
     private void upsertSnapshotItem(User user, SnapshotItemDto dto, List<AcceptedDto> accepted) {
-        NetWorthSnapshot snapshot = snapshotRepository.findByUserAndClientUid(user, dto.snapshotClientUid())
+        UUID userId = user.getId();
+        snapshotRepository.findByUserIdAndClientUid(userId, dto.snapshotClientUid())
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "Snapshot does not exist: " + dto.snapshotClientUid()));
-        SnapshotItem item = snapshotItemRepository.findByUserAndClientUid(user, dto.clientUid())
-                .orElseGet(() -> new SnapshotItem(user, snapshot, dto.clientUid()));
-        item.apply(snapshot, dto.sourceName(), dto.amount(), dto.category(), dto.risk(), dto.liquidity(), dto.liability());
+        SnapshotItem item = snapshotItemRepository.findByUserIdAndClientUid(userId, dto.clientUid())
+                .orElseGet(() -> new SnapshotItem(userId, dto.snapshotClientUid(), dto.clientUid()));
+        item.apply(dto.snapshotClientUid(), dto.sourceName(), dto.amount(), dto.category(), dto.risk(), dto.liquidity(), dto.liability());
         snapshotItemRepository.save(item);
         accepted.add(new AcceptedDto("snapshotItem", dto.clientUid(), 1));
     }
 
     private void upsertReport(User user, ReportDto dto, List<AcceptedDto> accepted, List<ConflictDto> conflicts) {
-        Report report = reportRepository.findByUserAndClientUid(user, dto.clientUid())
-                .orElseGet(() -> new Report(user, dto.clientUid()));
+        UUID userId = user.getId();
+        Report report = reportRepository.findByUserIdAndClientUid(userId, dto.clientUid())
+                .orElseGet(() -> new Report(userId, dto.clientUid()));
         if (isConflict(dto.version(), dto.clientUpdatedAt(), report.getVersion(), report.getClientUpdatedAt())) {
             conflicts.add(new ConflictDto("report", dto.clientUid(), report.getVersion(), report.getUpdatedAt()));
             return;

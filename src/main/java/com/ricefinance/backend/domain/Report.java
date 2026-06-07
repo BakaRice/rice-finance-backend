@@ -1,12 +1,8 @@
 package com.ricefinance.backend.domain;
 
-import com.ricefinance.backend.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
@@ -18,9 +14,8 @@ import org.hibernate.type.SqlTypes;
 public class Report {
     @Id
     private UUID id;
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "user_id")
-    private User user;
+    @Column(name = "user_id", nullable = false)
+    private UUID userId;
     @Column(name = "client_uid", nullable = false)
     private String clientUid;
     private String title;
@@ -45,16 +40,17 @@ public class Report {
     protected Report() {
     }
 
-    public Report(User user, String clientUid) {
+    public Report(UUID userId, String clientUid) {
         Instant now = Instant.now();
         this.id = UUID.randomUUID();
-        this.user = user;
+        this.userId = userId;
         this.clientUid = clientUid;
         this.createdAt = now;
         this.updatedAt = now;
         this.version = 0;
     }
 
+    public UUID getUserId() { return userId; }
     public String getClientUid() { return clientUid; }
     public String getTitle() { return title; }
     public String getReportType() { return reportType; }
